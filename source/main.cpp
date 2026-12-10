@@ -17,7 +17,7 @@ namespace {
 constexpr int32_t default_window_width = 1280;
 constexpr int32_t default_window_height = 720;
 
-constexpr char default_window_title[] = "Vulkan Starter App";
+constexpr char default_window_title[] = "Lab 3 - Texture Mapping";
 
 GLFWwindow* glfw_window;
 
@@ -69,6 +69,7 @@ int main() {
 	if (!application::initialize()) {
 		std::cerr << "Failed to initialize application\n";
 		status = EXIT_FAILURE;
+		application::shutdown();
 		goto err_application_init;
 	}
 
@@ -99,5 +100,5 @@ err_imgui_init:
 err_null_window:
 	glfwTerminate();
 
-	return 0;
+	return status;
 }

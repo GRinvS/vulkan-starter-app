@@ -1,66 +1,41 @@
-# 🌋 Vulkan Starter App
+# Лабораторная работа №3 — Текстурирование (вариант 1)
 
-## Getting started
+Базовое задание на оценку 3. Основано на исправленной лабораторной №2.
 
-You need C++ compiler, Vulkan SDK and CMake installed before you can build this project.
+## Сборка (Windows, Visual Studio 2019)
 
-This project uses C++20 standard and thus requires either of those compilers:
-- GCC 10.X
-- Clang 10
-- Microsoft Visual Studio 2019
+Нужны VS 2019 16.11 с C++ (MSVC v142), Windows SDK, CMake 3.20+, Git и установленный Vulkan SDK с `glslc` в PATH. Сохранены исходные версии GLFW, vk-bootstrap, VMA, ImGUI и GLM. CMake дополнительно загружает stb_image из GitHub; при первой сборке нужен интернет.
 
-This is officially tested on *Windows* and *GNU/Linux platforms*, no *macOS* support yet.
-If you have a working macOS solution of this code, consider submitting a PR so others
-can build this example code without a hassle!
-
-<ins>**1. Downloading the repository**</ins>
-
-Start by cloning the repository with `git clone --depth 1 https://github.com/vladeemerr/vulkan-starter-app`
-
-This repository does not contain any submodules, it utilizes CMake's `FetchContent` feature instead.
-
-<ins>**2. Configuring the project**</ins>
-
-Run either one of the CMake lines to download dependencies and configure the project:
-
-```bash
-cmake --preset debug       # for GNU/Linux (GCC/Clang)
-cmake --preset msvc-debug  # for Windows (Visual Studio 2019)
-cmake --preset mingw-debug # for Windows (MinGW)
+```bat
+cmake --preset msvc-debug
+cmake --build build-debug --config Debug --parallel
 ```
 
-If you wish to build in `release` mode, change `debug` to `release`.
+Откройте `build-debug/vulkan-starter-app.sln`, назначьте `vulkan-starter-app` запускаемым проектом (Set as Startup Project) и запустите Ctrl+F5. Рабочая директория — корень проекта, где находятся `shaders` и `textures` (установлена CMake). Можно также запустить из корня проекта:
 
-If changes are made (added/removed files), or if you want to regenerate project files, rerun the command above.
-
-<ins>**3. Building**</ins>
-
-To build the project, use the line below. You are most likely using `debug` preset, so
-the directory that will eventually contain your build files is named `build-debug`.
-
-Likewise for `release` that directory will be named `build-release`
-
-Run one those commands, depending on which preset you chose:
-
-```bash
-cmake --build build-debug --parallel # for debug
-cmake --build build-release --parallel # for release
+```bat
+build-debug\Debug\vulkan-starter-app.exe
 ```
 
-### Running
+Не копируйте старый CMakeLists.txt: в новом добавлена зависимость stb_image. Не переносите старые SPIR-V и build-debug.
 
-`build-*` directory will contain the executable in one of the subdirectories after successful build.
+## Реализация
 
-For `msvc-{debug|release}` builds output subdirectory is set to `Debug` or `Release` respectively.
-For other configurations output subdirectory is set to `vulkan-starter-app`.
+- Куб: 24 вершины, 36 индексов; нормали и UV вычисляются по граням. Каждая грань получает одну и ту же текстуру.
+- `textures/brick.png`: оригинальное изображение, включено в репозиторий. Декодируется через `stbi_load` в RGBA8. В рантайме изображение не генерируется.
+- `uploadBuffer`: временный staging buffer с CPU-доступом; GPU-буфер с DEVICE_LOCAL и TRANSFER_DST. `vkCmdCopyBuffer` и барьер до чтения вершин/индексов.
+- `createTexture`: staging buffer, DEVICE_LOCAL VkImage (sRGB), `vkCmdCopyBufferToImage`, переходы UNDEFINED → TRANSFER_DST_OPTIMAL → SHADER_READ_ONLY_OPTIMAL, VkImageView и VkSampler.
+- Один descriptor set: binding 0 — UNIFORM_BUFFER_DYNAMIC, binding 1 — COMBINED_IMAGE_SAMPLER. Динамический шаг выровнен по minUniformBufferOffsetAlignment. В буфере два слота, каждый хранит матрицы и параметры освещения. При привязке передаётся динамическое смещение `model_stride * model_index`.
+- По умолчанию один куб (вариант 1). В разделе Object есть необязательная галочка Show second cube (UBO demo), чтобы проверить вторую структуру в том же буфере и тот же descriptor set без добавления другой текстуры.
+- Фрагментный шейдер использует texel как альбедо в модели Блинна–Фонга. Нет push constants, дополнительных текстур, анимации или дополнительных эффектов.
+- Camera: позиция, углы поворота, FOV. Material: цвет блика, shininess. Directional Light и Ambient Light: параметры освещения. Object: трансформации.
 
-**Make sure your working directory is set to the project root!**
-Project root is where this README file resides. Otherwise, the
-code responsible for loading shaders or other resources from files will fail,
-because relative paths are used.
+## Проверка после сборки
 
-### Compiling shaders
+1. Видна кирпичная текстура на кубе; поверните объект, чтобы увидеть другие грани.
+2. Измените FOV, позицию и поворот камеры; сбросьте Reset camera.
+3. Измените направление, цвет и интенсивность света и ambient; измените цвет и степень блика.
+4. Включите второй куб: оба используют одну текстуру, но имеют разные матрицы модели через dynamic offset.
+5. Откройте код uploadBuffer и createTexture для проверки DEVICE_LOCAL и staging copy.
 
-`CMakeLists.txt` has a build recipe for compiling shader files
-along with an application. Look for a comment in this file to see
-how to compile your shaders.
+Исходный код проверен статически; сборка и запуск на Windows с Vulkan SDK не проверены в среде подготовки.
